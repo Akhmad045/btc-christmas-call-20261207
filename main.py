@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import os
 import sys
+import tempfile
 
 # The call: three numbers decide Christmas — the $40,833 low of 5 Dec, the
 # $715.6m ETF outflow peak of 3 Dec, and the $7.3m collapse of 4 Dec. All
@@ -82,6 +83,17 @@ def main(argv=None):
             for problem in problems:
                 print("FAIL: " + problem, file=sys.stderr)
             return 1
+        # Round-trip check: the write path must produce exactly these bytes.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_entry(tmp)
+            with open(path, "rb") as handle:
+                round_tripped = handle.read()
+            if round_tripped != entry_bytes():
+                print("FAIL: write round-trip mismatch: wrote %d bytes, "
+                      "read back %d bytes" % (len(entry_bytes()),
+                                              len(round_tripped)),
+                      file=sys.stderr)
+                return 1
         print("self-test OK: %d chars, %d bytes, sha256 %s"
               % (len(ENTRY), len(entry_bytes()), EXPECTED_SHA256))
         return 0
